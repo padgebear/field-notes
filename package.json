@@ -1,0 +1,9 @@
+{
+  "name": "field-notes-travel-journal",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@vercel/kv": "*",
+    "@vercel/blob": "*"
+  }
+}

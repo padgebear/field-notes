@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Field Notes — travel journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Poppins:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root{
+    --dusk:#2E2158;
+    --dusk-deep:#211648;
+    --coral:#F0623D;
+    --marigold:#F5A93B;
+    --pink:#EA4C89;
+    --teal:#12969A;
+    --paper:#FBF1E1;
+    --paper-dim:#f2e4cd;
+    --charcoal:#2A2038;
+    --line: rgba(251,241,225,0.25);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--dusk-deep);}
+  body{
+    font-family:'Poppins', sans-serif;
+    color:var(--charcoal);
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{
+    min-height:100%;
+    background:var(--dusk-deep);
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:22px 24px 18px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    background:linear-gradient(120deg, var(--dusk) 0%, #6B3F8F 32%, var(--pink) 68%, var(--coral) 100%);
+    border-bottom:3px solid var(--marigold);
+  }
+  header h1{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:30px;
+    color:var(--paper);
+    margin:0;
+    letter-spacing:0.3px;
+    text-shadow:2px 2px 0 rgba(0,0,0,0.15);
+  }
+  header .sub{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--marigold);
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    margin-top:4px;
+  }
+  .actions{display:flex; gap:10px; flex-wrap:wrap;}
+  button{
+    font-family:'Poppins', sans-serif;
+    font-size:13px;
+    font-weight:600;
+    border:2px solid transparent;
+    border-radius:999px;
+    padding:9px 16px;
+    cursor:pointer;
+    transition:transform .12s ease, background .15s ease;
+  }
+  button:disabled{opacity:0.6; cursor:default;}
+  button:focus-visible, input:focus-visible, textarea:focus-visible{
+    outline:2px solid var(--marigold);
+    outline-offset:2px;
+  }
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important; animation:none !important;} }
+  .btn-primary{background:var(--marigold); color:var(--dusk-deep);}
+  .btn-primary:hover{transform:translateY(-1px) rotate(-1deg);}
+  .btn-ghost{background:rgba(251,241,225,0.1); color:var(--paper); border-color:rgba(251,241,225,0.55);}
+  .btn-ghost:hover{background:rgba(251,241,225,0.2);}
+  .btn-danger{background:transparent; color:var(--pink); border-color:var(--pink);}
+
+  .map-wrap{
+    position:relative;
+    width:100%;
+    aspect-ratio:2/1;
+    max-height:60vh;
+    background:var(--dusk);
+    overflow:hidden;
+  }
+  #map{width:100%; height:100%; background:var(--dusk);}
+  #map.placing{cursor:crosshair;}
+  .leaflet-control-attribution{
+    background:rgba(33,22,72,0.75) !important; color:rgba(251,241,225,0.7) !important;
+    font-family:'IBM Plex Mono', monospace; font-size:9px !important;
+  }
+  .leaflet-control-attribution a{color:var(--marigold) !important;}
+  .leaflet-control-zoom a{
+    background:var(--paper) !important; color:var(--dusk) !important;
+    border-color:rgba(46,33,88,0.3) !important;
+  }
+  .map-pin{background:none !important; border:none !important;}
+  .pin-dot{
+    display:block; width:14px; height:14px; border-radius:50%;
+    background:var(--coral); border:2px solid var(--paper);
+    box-shadow:0 0 0 5px rgba(240,98,61,0.25);
+    cursor:pointer;
+  }
+  .pin-dot:hover{background:var(--pink);}
+
+  .banner{
+    position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    background:var(--marigold); color:var(--dusk-deep);
+    font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500;
+    padding:8px 14px; border-radius:8px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+    display:none;
+    z-index:5;
+  }
+  .banner.show{display:block;}
+
+  .timeline{
+    padding:18px 24px 28px;
+    background:var(--paper);
+    flex:1;
+    min-height:180px;
+  }
+  .timeline h2{
+    font-family:'Baloo 2', sans-serif; font-size:16px; font-weight:700;
+    text-transform:uppercase; letter-spacing:1px; color:var(--dusk);
+    margin:0 0 12px;
+  }
+  .empty-note{
+    font-family:'IBM Plex Mono', monospace; font-size:13px; color:#7a5f4a;
+    padding:20px; border:2px dashed var(--coral); border-radius:10px;
+  }
+  .strip{display:flex; gap:14px; overflow-x:auto; padding-bottom:8px;}
+  .stamp{
+    flex:0 0 auto;
+    width:170px;
+    background:#fffaf0;
+    border:2.5px solid var(--dusk);
+    border-radius:12px;
+    padding:12px;
+    cursor:pointer;
+    position:relative;
+    transition:transform .12s ease;
+    box-shadow:4px 4px 0 rgba(46,33,88,0.15);
+  }
+  .stamp:nth-child(4n+1){border-color:var(--coral); box-shadow:4px 4px 0 rgba(240,98,61,0.2);}
+  .stamp:nth-child(4n+2){border-color:var(--teal); box-shadow:4px 4px 0 rgba(18,150,154,0.2);}
+  .stamp:nth-child(4n+3){border-color:var(--pink); box-shadow:4px 4px 0 rgba(234,76,137,0.2);}
+  .stamp:nth-child(4n+4){border-color:var(--marigold); box-shadow:4px 4px 0 rgba(245,169,59,0.25);}
+  .stamp:hover{transform:translate(-2px,-4px);}
+  .stamp .date{
+    font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--coral);
+    letter-spacing:0.5px; text-transform:uppercase;
+  }
+  .stamp .title{
+    font-family:'Baloo 2', sans-serif; font-weight:700; font-size:17px;
+    color:var(--dusk); margin-top:4px; line-height:1.2;
+  }
+  .stamp .coords{font-family:'IBM Plex Mono', monospace; font-size:9px; color:#8a7a63; margin-top:6px;}
+  .stamp .thumb{width:100%; height:70px; object-fit:cover; border-radius:6px; margin-top:8px; display:block;}
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(33,22,72,0.65);
+    display:none; align-items:flex-end; justify-content:center; z-index:20;
+  }
+  .modal-backdrop.show{display:flex;}
+  @media (min-width:640px){ .modal-backdrop{align-items:center;} }
+  .modal{
+    background:var(--paper);
+    width:100%; max-width:480px;
+    max-height:88vh; overflow-y:auto;
+    border-radius:20px 20px 0 0;
+    border-top:5px solid var(--coral);
+    padding:22px 22px 26px;
+    position:relative;
+  }
+  @media (min-width:640px){ .modal{border-radius:20px; border-top:5px solid var(--coral);} }
+  .modal h3{font-family:'Baloo 2', sans-serif; font-weight:700; font-size:22px; margin:0 0 14px; color:var(--dusk);}
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:10px;
+    text-transform:uppercase; letter-spacing:0.8px; color:#8a7a63; margin-bottom:5px;
+  }
+  .field input[type=text], .field input[type=date], .field textarea{
+    width:100%; font-family:'Poppins', sans-serif; font-size:14px;
+    padding:9px 11px; border:2px solid #e3d4b8; border-radius:10px;
+    background:#fffdf7; color:var(--charcoal);
+  }
+  .field textarea{resize:vertical; min-height:90px; line-height:1.45;}
+  .field.coords-row{display:flex; gap:10px;}
+  .field.coords-row .half{flex:1;}
+  .photo-preview{width:100%; max-height:180px; object-fit:cover; border-radius:10px; margin-top:8px; display:none;}
+  .modal-actions{display:flex; gap:10px; margin-top:18px; justify-content:flex-end;}
+  .close-x{
+    position:absolute; top:16px; right:16px; background:none; border:none;
+    font-size:18px; color:#8a7a63; padding:4px 8px;
+  }
+
+  .detail-photo{width:100%; max-height:280px; object-fit:cover; border-radius:12px; margin-bottom:14px;}
+  .detail-date{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--coral); text-transform:uppercase; letter-spacing:1px;}
+  .detail-title{font-family:'Baloo 2', sans-serif; font-size:26px; font-weight:700; margin:6px 0 2px; color:var(--dusk);}
+  .detail-coords{font-family:'IBM Plex Mono', monospace; font-size:11px; color:#8a7a63; margin-bottom:14px;}
+  .detail-notes{font-size:14.5px; line-height:1.6; white-space:pre-wrap; color:var(--charcoal); margin-bottom:16px;}
+
+  .locked-mode .edit-only{display:none !important;}
+
+  .footnote{
+    padding:10px 24px 18px; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    color:rgba(251,241,225,0.5); background:var(--dusk-deep); text-align:center;
+  }
+</style>
+</head>
+<body>
+<div id="app" class="locked-mode">
+
+  <header>
+    <div>
+      <h1>Field Notes</h1>
+      <div class="sub">a travel journal, shared as you go</div>
+    </div>
+    <div class="actions">
+      <button class="btn-ghost" id="btn-editlock">Unlock editing</button>
+      <button class="btn-ghost edit-only" id="btn-locate">Use my location</button>
+      <button class="btn-primary edit-only" id="btn-add">Drop a pin</button>
+      <button class="btn-ghost" id="btn-export">Export</button>
+    </div>
+  </header>
+
+  <div class="map-wrap">
+    <div class="banner" id="banner"></div>
+    <div id="map"></div>
+  </div>
+
+  <div class="timeline">
+    <h2 id="timeline-heading">The journal</h2>
+    <div id="timeline-body"></div>
+  </div>
+
+  <div class="footnote">Anyone with this link can view the journal. Only someone with the edit PIN can add, move, or delete stops.</div>
+</div>
+
+<div class="modal-backdrop" id="entry-backdrop">
+  <div class="modal">
+    <button class="close-x" id="entry-close">✕</button>
+    <h3 id="entry-heading">New stop</h3>
+    <div class="field">
+      <label>Where</label>
+      <input type="text" id="f-title" placeholder="e.g. Hoi An, Vietnam">
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <input type="date" id="f-date">
+    </div>
+    <div class="field coords-row">
+      <div class="half">
+        <label>Latitude</label>
+        <input type="text" id="f-lat">
+      </div>
+      <div class="half">
+        <label>Longitude</label>
+        <input type="text" id="f-lng">
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea id="f-notes" placeholder="What happened here..."></textarea>
+    </div>
+    <div class="field">
+      <label>Photo</label>
+      <input type="file" id="f-photo" accept="image/*">
+      <img class="photo-preview" id="f-photo-preview">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="entry-cancel">Cancel</button>
+      <button class="btn-primary" id="entry-save">Save stop</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="detail-backdrop">
+  <div class="modal">
+    <button class="close-x" id="detail-close">✕</button>
+    <img class="detail-photo" id="d-photo" style="display:none;">
+    <div class="detail-date" id="d-date"></div>
+    <div class="detail-title" id="d-title"></div>
+    <div class="detail-coords" id="d-coords"></div>
+    <div class="detail-notes" id="d-notes"></div>
+    <div class="modal-actions">
+      <button class="btn-danger edit-only" id="d-delete">Delete stop</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="pin-backdrop">
+  <div class="modal">
+    <button class="close-x" id="pin-close">✕</button>
+    <h3 id="pin-heading">Enter edit PIN</h3>
+    <div class="field">
+      <label id="pin-label1">PIN</label>
+      <input type="text" id="pin-input1" inputmode="numeric" autocomplete="off">
+    </div>
+    <div class="field" id="pin-confirm-field" style="display:none;">
+      <label>Confirm PIN</label>
+      <input type="text" id="pin-input2" inputmode="numeric" autocomplete="off">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="pin-cancel">Cancel</button>
+      <button class="btn-primary" id="pin-submit">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const state = { stops: [], placing: false, editingPhoto: null };
+  let editMode = false;
+  let currentPin = null;
+
+  function applyEditMode(){
+    document.getElementById('app').classList.toggle('locked-mode', !editMode);
+    document.getElementById('btn-editlock').textContent = editMode ? 'Lock editing' : 'Unlock editing';
+  }
+
+  function showBanner(msg, ms){
+    const b = document.getElementById('banner');
+    b.textContent = msg;
+    b.classList.add('show');
+    if(ms){ setTimeout(()=>b.classList.remove('show'), ms); }
+  }
+  function hideBanner(){ document.getElementById('banner').classList.remove('show'); }
+
+  let map, markersLayer;
+  function initMap(){
+    map = L.map('map', { worldCopyJump: true }).setView([20, 0], 2);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+    markersLayer = L.layerGroup().addTo(map);
+    map.on('click', (e)=>{
+      if(!state.placing || !editMode) return;
+      state.placing = false;
+      document.getElementById('map').classList.remove('placing');
+      hideBanner();
+      openEntryForm(e.latlng.lat, e.latlng.lng);
+    });
+  }
+
+  function fmtDate(d){
+    if(!d) return '';
+    const dt = new Date(d+'T00:00:00');
+    if(isNaN(dt)) return d;
+    return dt.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+  }
+  function fmtCoords(lat,lng){
+    const la = Math.abs(lat).toFixed(2) + (lat>=0?'°N':'°S');
+    const lo = Math.abs(lng).toFixed(2) + (lng>=0?'°E':'°W');
+    return la + '  ' + lo;
+  }
+
+  function pinIcon(){
+    return L.divIcon({
+      className: 'map-pin',
+      html: '<span class="pin-dot"></span>',
+      iconSize: [14,14],
+      iconAnchor: [7,7]
+    });
+  }
+
+  function renderPins(){
+    markersLayer.clearLayers();
+    state.stops.forEach(stop=>{
+      const marker = L.marker([stop.lat, stop.lng], { icon: pinIcon() });
+      marker.on('click', ()=> openDetail(stop.id));
+      marker.addTo(markersLayer);
+    });
+  }
+
+  function renderTimeline(){
+    const body = document.getElementById('timeline-body');
+    const heading = document.getElementById('timeline-heading');
+    if(state.stops.length === 0){
+      heading.textContent = 'The journal';
+      body.innerHTML = '<div class="empty-note">No stops yet. Tap "Drop a pin" and place your first one on the map.</div>';
+      return;
+    }
+    heading.textContent = 'The journal — ' + state.stops.length + (state.stops.length===1 ? ' stop' : ' stops');
+    const sorted = [...state.stops].sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+    body.innerHTML = '<div class="strip">' + sorted.map(s=>`
+      <div class="stamp" data-id="${s.id}">
+        <div class="date">${fmtDate(s.date)}</div>
+        <div class="title">${escapeHtml(s.title)}</div>
+        <div class="coords">${fmtCoords(s.lat, s.lng)}</div>
+        ${s.photo ? `<img class="thumb" src="${s.photo}">` : ''}
+      </div>
+    `).join('') + '</div>';
+    body.querySelectorAll('.stamp').forEach(el=>{
+      el.addEventListener('click', ()=> openDetail(el.dataset.id));
+    });
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str || '';
+    return d.innerHTML;
+  }
+
+  function renderAll(){ renderPins(); renderTimeline(); }
+
+  // ---- backend storage (Vercel KV + Blob, via /api routes) ----
+  async function loadAll(){
+    showBanner('Loading your journal…');
+    try{
+      const res = await fetch('/api/stops');
+      const data = await res.json();
+      state.stops = data.stops || [];
+    }catch(e){
+      state.stops = [];
+      showBanner('Could not reach the journal, check your connection', 3000);
+    }
+    hideBanner();
+    renderAll();
+    if(state.stops.length > 0){
+      const bounds = L.latLngBounds(state.stops.map(s=>[s.lat, s.lng]));
+      map.fitBounds(bounds, { padding:[40,40], maxZoom:6 });
+    }
+  }
+
+  async function saveStop(stop){
+    try{
+      const res = await fetch('/api/stops', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ pin: currentPin, stop })
+      });
+      if(!res.ok){
+        if(res.status === 401){ showBanner('Editing PIN is no longer valid, unlock again', 3000); editMode=false; applyEditMode(); }
+        else{ showBanner('Could not save that stop, try again', 2500); }
+        return false;
+      }
+    }catch(e){ showBanner('Could not save that stop, try again', 2500); return false; }
+    const i = state.stops.findIndex(s=>s.id===stop.id);
+    if(i>=0) state.stops[i] = stop; else state.stops.push(stop);
+    return true;
+  }
+
+  async function deleteStop(id){
+    try{
+      const res = await fetch('/api/stops', {
+        method: 'DELETE',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ pin: currentPin, id })
+      });
+      if(!res.ok){ showBanner('Could not delete that stop', 2500); return; }
+    }catch(e){ showBanner('Could not delete that stop', 2500); return; }
+    state.stops = state.stops.filter(s=>s.id!==id);
+  }
+
+  async function uploadPhoto(dataUrl){
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ pin: currentPin, dataUrl })
+    });
+    if(!res.ok) throw new Error('upload failed');
+    const data = await res.json();
+    return data.url;
+  }
+
+  // ---- image handling ----
+  function resizeImage(file){
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = e=>{
+        const img = new Image();
+        img.onload = ()=>{
+          let w = img.width, h = img.height;
+          const maxDim = 1100;
+          if(w > h && w > maxDim){ h = Math.round(h*maxDim/w); w = maxDim; }
+          else if(h >= w && h > maxDim){ w = Math.round(w*maxDim/h); h = maxDim; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img,0,0,w,h);
+          let quality = 0.75;
+          let dataUrl = canvas.toDataURL('image/jpeg', quality);
+          while(dataUrl.length > 3500000 && quality > 0.3){
+            quality -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve(dataUrl);
+        };
+        img.onerror = ()=> reject(new Error('image load failed'));
+        img.src = e.target.result;
+      };
+      reader.onerror = ()=> reject(new Error('file read failed'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---- entry modal ----
+  const entryBackdrop = document.getElementById('entry-backdrop');
+  function openEntryForm(lat, lng){
+    document.getElementById('entry-heading').textContent = 'New stop';
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+    document.getElementById('f-lat').value = lat.toFixed(4);
+    document.getElementById('f-lng').value = lng.toFixed(4);
+    document.getElementById('f-notes').value = '';
+    document.getElementById('f-photo').value = '';
+    const prev = document.getElementById('f-photo-preview');
+    prev.style.display = 'none'; prev.src = '';
+    state.editingPhoto = null;
+    entryBackdrop.classList.add('show');
+    document.getElementById('f-title').focus();
+  }
+  function closeEntryForm(){
+    entryBackdrop.classList.remove('show');
+    state.placing = false;
+    document.getElementById('map').classList.remove('placing');
+    hideBanner();
+  }
+  document.getElementById('entry-close').addEventListener('click', closeEntryForm);
+  document.getElementById('entry-cancel').addEventListener('click', closeEntryForm);
+
+  document.getElementById('f-photo').addEventListener('change', async (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      const dataUrl = await resizeImage(file);
+      state.editingPhoto = dataUrl;
+      const prev = document.getElementById('f-photo-preview');
+      prev.src = dataUrl; prev.style.display = 'block';
+    }catch(err){
+      showBanner('Could not read that photo', 2500);
+    }
+  });
+
+  document.getElementById('entry-save').addEventListener('click', async ()=>{
+    const title = document.getElementById('f-title').value.trim();
+    const date = document.getElementById('f-date').value;
+    const lat = parseFloat(document.getElementById('f-lat').value);
+    const lng = parseFloat(document.getElementById('f-lng').value);
+    const notes = document.getElementById('f-notes').value.trim();
+    if(!title){ showBanner('Give this stop a name', 2000); return; }
+    if(isNaN(lat) || isNaN(lng)){ showBanner('Latitude and longitude are needed', 2000); return; }
+
+    const btn = document.getElementById('entry-save');
+    btn.disabled = true;
+
+    let photoUrl = null;
+    if(state.editingPhoto){
+      btn.textContent = 'Uploading photo…';
+      try{ photoUrl = await uploadPhoto(state.editingPhoto); }
+      catch(e){ showBanner('Could not upload the photo, try again', 2500); btn.disabled = false; btn.textContent = 'Save stop'; return; }
+    }
+
+    const stop = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      title, date, lat, lng, notes,
+      photo: photoUrl
+    };
+    btn.textContent = 'Saving…';
+    const ok = await saveStop(stop);
+    btn.disabled = false; btn.textContent = 'Save stop';
+    if(ok){ closeEntryForm(); renderAll(); }
+  });
+
+  // ---- detail modal ----
+  const detailBackdrop = document.getElementById('detail-backdrop');
+  let currentDetailId = null;
+  function openDetail(id){
+    const stop = state.stops.find(s=>s.id===id);
+    if(!stop) return;
+    currentDetailId = id;
+    const img = document.getElementById('d-photo');
+    if(stop.photo){ img.src = stop.photo; img.style.display = 'block'; }
+    else{ img.style.display = 'none'; }
+    document.getElementById('d-date').textContent = fmtDate(stop.date);
+    document.getElementById('d-title').textContent = stop.title;
+    document.getElementById('d-coords').textContent = fmtCoords(stop.lat, stop.lng);
+    document.getElementById('d-notes').textContent = stop.notes || '';
+    detailBackdrop.classList.add('show');
+  }
+  document.getElementById('detail-close').addEventListener('click', ()=> detailBackdrop.classList.remove('show'));
+  document.getElementById('d-delete').addEventListener('click', async ()=>{
+    if(!currentDetailId || !editMode) return;
+    await deleteStop(currentDetailId);
+    detailBackdrop.classList.remove('show');
+    renderAll();
+  });
+
+  document.getElementById('btn-add').addEventListener('click', ()=>{
+    state.placing = true;
+    document.getElementById('map').classList.add('placing');
+    showBanner('Tap anywhere on the map to drop your pin');
+  });
+
+  document.getElementById('btn-locate').addEventListener('click', ()=>{
+    if(!navigator.geolocation){
+      showBanner('This browser has no location support — tap the map instead', 3000);
+      return;
+    }
+    showBanner('Finding you…');
+    navigator.geolocation.getCurrentPosition(
+      (pos)=>{
+        hideBanner();
+        map.flyTo([pos.coords.latitude, pos.coords.longitude], 10);
+        openEntryForm(pos.coords.latitude, pos.coords.longitude);
+      },
+      ()=>{
+        showBanner('Location isn\'t available here — tap the map to drop your pin instead', 3500);
+      },
+      { enableHighAccuracy:true, timeout:8000 }
+    );
+  });
+
+  document.getElementById('btn-export').addEventListener('click', ()=>{
+    const data = JSON.stringify(state.stops, null, 2);
+    const blob = new Blob([data], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'field-notes-journal.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  // ---- PIN-gated editing ----
+  let pinMode = null;
+
+  function openPinModal(mode){
+    pinMode = mode;
+    document.getElementById('pin-input1').value = '';
+    document.getElementById('pin-input2').value = '';
+    document.getElementById('pin-confirm-field').style.display = mode === 'set' ? 'block' : 'none';
+    document.getElementById('pin-heading').textContent = mode === 'set' ? 'Set an edit PIN' : 'Enter edit PIN';
+    document.getElementById('pin-label1').textContent = mode === 'set' ? 'Choose a PIN' : 'PIN';
+    document.getElementById('pin-backdrop').classList.add('show');
+    document.getElementById('pin-input1').focus();
+  }
+  function closePinModal(){ document.getElementById('pin-backdrop').classList.remove('show'); }
+  document.getElementById('pin-close').addEventListener('click', closePinModal);
+  document.getElementById('pin-cancel').addEventListener('click', closePinModal);
+
+  document.getElementById('btn-editlock').addEventListener('click', async ()=>{
+    if(editMode){ editMode = false; currentPin = null; applyEditMode(); return; }
+    try{
+      const res = await fetch('/api/pin');
+      const data = await res.json();
+      openPinModal(data.isSet ? 'enter' : 'set');
+    }catch(e){
+      showBanner('Could not reach the journal, check your connection', 3000);
+    }
+  });
+
+  document.getElementById('pin-submit').addEventListener('click', async ()=>{
+    const p1 = document.getElementById('pin-input1').value.trim();
+    if(!p1){ showBanner('Enter a PIN', 2000); return; }
+
+    if(pinMode === 'set'){
+      const p2 = document.getElementById('pin-input2').value.trim();
+      if(p1 !== p2){ showBanner('PINs did not match', 2500); return; }
+      try{
+        const res = await fetch('/api/pin', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ action:'set', pin:p1 })
+        });
+        if(!res.ok){ showBanner('Could not set the PIN, try again', 2500); return; }
+      }catch(e){ showBanner('Could not set the PIN, try again', 2500); return; }
+      currentPin = p1; editMode = true; applyEditMode(); closePinModal();
+      showBanner('Editing unlocked for this visit', 2000);
+    }else{
+      try{
+        const res = await fetch('/api/pin', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ action:'verify', pin:p1 })
+        });
+        const data = await res.json();
+        if(data.ok){
+          currentPin = p1; editMode = true; applyEditMode(); closePinModal();
+          showBanner('Editing unlocked for this visit', 2000);
+        }else{
+          showBanner('Wrong PIN', 2000);
+        }
+      }catch(e){ showBanner('Could not check the PIN, try again', 2500); }
+    }
+  });
+
+  initMap();
+  loadAll();
+  applyEditMode();
+})();
+</script>
+</body>
+</html>
